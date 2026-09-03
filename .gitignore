@@ -1,4 +1,5 @@
 ﻿config.js
-/scripts
+/scripts/*
+!/scripts/check-project.mjs
 node_modules/
 dist/
