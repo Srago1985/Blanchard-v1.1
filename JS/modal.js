@@ -1,138 +1,197 @@
 class Modal {
     constructor(options) {
-        let defaultOptions = {
-            isOpen: () => { },
-            isClose: () => { },
-        }
+        const defaultOptions = {
+            isOpen: () => {},
+            isClose: () => {},
+        };
+
         this.options = Object.assign(defaultOptions, options);
         this.modal = document.querySelector('.modal');
-        this.speed = false;
-        this.animation = false;
+        this.speed = 300;
+        this.animation = 'fade';
         this.isOpen = false;
-        this.modalContainer = false;
-        this.previousActiveElement = false;
+        this.modalContainer = null;
+        this.previousActiveElement = null;
         this.fixBlocks = document.querySelectorAll('.fix-block');
         this.focusElements = [
             'a[href]',
-            'input',
-            'button',
-            'select',
-            'textarea',
-            '[tabindex]'
+            'input:not([disabled])',
+            'button:not([disabled])',
+            'select:not([disabled])',
+            'textarea:not([disabled])',
+            '[tabindex]:not([tabindex="-1"])'
         ];
         this.events();
     }
 
     events() {
-        if (this.modal) {
-            document.addEventListener('click', function (e) {
-                const clickedElement = e.target.closest('[data-btn]');
-                if (clickedElement) {
-                    let target = clickedElement.dataset.btn;
-                    let animation = clickedElement.dataset.animation;
-                    let speed = clickedElement.dataset.speed;
-                    this.animation = animation ? animation : 'fade';
-                    this.speed = speed ? parseInt(speed) : 300;
-                    this.modalContainer = document.querySelector(`[data-window="${target}"]`);
-                    this.open();
-                    return;
-                }
-
-                if (e.target.closest('.modal__close')) {
-                    this.close();
-                    return;
-                }
-            }.bind(this));
-
-            window.addEventListener('keydown', function (e) {
-                if (e.keyCode == 27) {
-                    if (this.isOpen) {
-                        this.close();
-                    }
-                }
-
-                if (e.keyCode == 9 && this.isOpen) {
-                    this.focusCatch(e);
-                    return;
-                }
-
-            }.bind(this));
-
-            this.modal.addEventListener('click', function (e) {
-                if (!e.target.classList.contains('modal__container') && !e.target.closest('.modal__container') && this.isOpen) {
-                    this.close();
-                }
-            }.bind(this));
+        if (!this.modal) {
+            return;
         }
+
+        document.addEventListener('click', (event) => {
+            const clickedElement = event.target.closest('[data-btn]');
+
+            if (clickedElement) {
+                this.openFromTrigger(clickedElement);
+                return;
+            }
+
+            if (event.target.closest('.modal__close')) {
+                this.close();
+            }
+        });
+
+        document.addEventListener('keydown', (event) => {
+            const trigger = event.target.closest('[data-btn]');
+
+            if (trigger && (event.key === 'Enter' || event.key === ' ')) {
+                event.preventDefault();
+                this.openFromTrigger(trigger);
+                return;
+            }
+
+            if (!this.isOpen) {
+                return;
+            }
+
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                this.close();
+                return;
+            }
+
+            if (event.key === 'Tab') {
+                this.focusCatch(event);
+            }
+        });
+
+        this.modal.addEventListener('click', (event) => {
+            if (!event.target.closest('.modal__container') && this.isOpen) {
+                this.close();
+            }
+        });
+    }
+
+    openFromTrigger(trigger) {
+        const target = trigger.dataset.btn;
+        const container = document.querySelector(`[data-window="${target}"]`);
+
+        if (!container) {
+            return;
+        }
+
+        this.animation = trigger.dataset.animation || 'fade';
+        this.speed = Number.parseInt(trigger.dataset.speed, 10) || 300;
+        this.modalContainer = container;
+        this.open();
     }
 
     open() {
-        this.previousActiveElement = document.activeElement;
+        if (!this.modalContainer || this.isOpen) {
+            return;
+        }
+
+        this.previousActiveElement = document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
 
         this.modal.style.setProperty('--transition-time', `${this.speed / 1000}s`);
         this.modal.classList.add('is-open');
+        this.modal.setAttribute('aria-hidden', 'false');
         this.disableScroll();
 
-        this.modalContainer.classList.add('modal-open');
-        this.modalContainer.classList.add(this.animation);
+        this.modalContainer.classList.add('modal-open', this.animation);
+        this.modalContainer.setAttribute('aria-hidden', 'false');
+        this.isOpen = true;
 
-        setTimeout(() => {
+        window.setTimeout(() => {
+            if (!this.isOpen || !this.modalContainer) {
+                return;
+            }
+
             this.options.isOpen(this);
             this.modalContainer.classList.add('animate-open');
-            this.isOpen = true;
             this.focusTrap();
         }, this.speed);
     }
 
     close() {
-        if (this.modalContainer) {
-            this.modalContainer.classList.remove('animate-open');
-            this.modalContainer.classList.remove(this.animation);
-            this.modal.classList.remove('is-open');
-            this.modalContainer.classList.remove('modal-open');
-
-            this.enableScroll();
-            this.options.isClose(this);
-            this.isOpen = false;
-            this.focusTrap();
+        if (!this.modalContainer || !this.isOpen) {
+            return;
         }
+
+        const container = this.modalContainer;
+        container.classList.remove('animate-open', this.animation, 'modal-open');
+        container.setAttribute('aria-hidden', 'true');
+        this.modal.classList.remove('is-open');
+        this.modal.setAttribute('aria-hidden', 'true');
+
+        this.enableScroll();
+        this.options.isClose(this);
+        this.isOpen = false;
+        this.modalContainer = null;
+        this.restoreFocus();
     }
 
-    focusCatch(e) {
-        const focusable = this.modalContainer.querySelectorAll(this.focusElements);
-        const focusArray = Array.prototype.slice.call(focusable);
-        const focusedIndex = focusArray.indexOf(document.activeElement);
-
-        if (e.shiftKey && focusedIndex === 0) {
-            focusArray[focusArray.length - 1].focus();
-            e.preventDefault();
+    getFocusableElements() {
+        if (!this.modalContainer) {
+            return [];
         }
 
-        if (!e.shiftKey && focusedIndex === focusArray.length - 1) {
-            focusArray[0].focus();
-            e.preventDefault();
+        return Array.from(this.modalContainer.querySelectorAll(this.focusElements))
+            .filter((element) => !element.hasAttribute('hidden'));
+    }
+
+    focusCatch(event) {
+        const focusable = this.getFocusableElements();
+
+        if (!focusable.length) {
+            event.preventDefault();
+            return;
+        }
+
+        const firstElement = focusable[0];
+        const lastElement = focusable[focusable.length - 1];
+
+        if (event.shiftKey && document.activeElement === firstElement) {
+            event.preventDefault();
+            lastElement.focus();
+        } else if (!event.shiftKey && document.activeElement === lastElement) {
+            event.preventDefault();
+            firstElement.focus();
         }
     }
 
     focusTrap() {
-        const focusable = this.modalContainer.querySelectorAll(this.focusElements);
-        if (this.isOpen) {
-            focusable[0].focus();
-        } else {
-            this.previousActiveElement.focus();
+        const [firstFocusableElement] = this.getFocusableElements();
+
+        if (firstFocusableElement) {
+            firstFocusableElement.focus();
+        } else if (this.modalContainer) {
+            this.modalContainer.setAttribute('tabindex', '-1');
+            this.modalContainer.focus();
         }
     }
 
+    restoreFocus() {
+        if (this.previousActiveElement && document.contains(this.previousActiveElement)) {
+            this.previousActiveElement.focus();
+        }
+
+        this.previousActiveElement = null;
+    }
+
     disableScroll() {
-        let pagePosition = window.scrollY;
+        const pagePosition = window.scrollY;
         this.lockPadding();
         document.body.classList.add('disable-scroll');
         document.body.dataset.position = pagePosition;
-        document.body.style.top = -pagePosition + 'px';
+        document.body.style.top = `-${pagePosition}px`;
     }
 
     enableScroll() {
-        let pagePosition = parseInt(document.body.dataset.position, 10);
+        const pagePosition = Number.parseInt(document.body.dataset.position, 10) || 0;
         this.unlockPadding();
         document.body.style.top = 'auto';
         document.body.classList.remove('disable-scroll');
@@ -141,19 +200,20 @@ class Modal {
     }
 
     lockPadding() {
-        let paddingOffset = window.innerWidth - document.body.offsetWidth + 'px';
-        this.fixBlocks.forEach((el) => {
-            el.style.paddingRight = paddingOffset;
+        const paddingOffset = `${window.innerWidth - document.body.offsetWidth}px`;
+
+        this.fixBlocks.forEach((element) => {
+            element.style.paddingRight = paddingOffset;
         });
         document.body.style.paddingRight = paddingOffset;
     }
 
     unlockPadding() {
-        this.fixBlocks.forEach((el) => {
-            el.style.paddingRight = '0px';
+        this.fixBlocks.forEach((element) => {
+            element.style.paddingRight = '0px';
         });
         document.body.style.paddingRight = '0px';
     }
 }
 
-const modal = new Modal();
+new Modal();
