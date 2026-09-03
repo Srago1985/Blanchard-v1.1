@@ -1,39 +1,47 @@
-const picClick = () => {
-    const input = document.querySelector(".header__search-input");
-    const lupe = document.querySelector(".header__search-pic320");
-    const search = document.querySelector(".header__search");
-    const pic = document.querySelector(".header__search-pic");
-    const button = document.querySelector(".header__search-button");
-    const cross = document.querySelector(".header__search-close");
+const getSearchElements = () => ({
+    input: document.querySelector('.header__search-input'),
+    mobileIcon: document.querySelector('.header__search-pic320'),
+    search: document.querySelector('.header__search'),
+    icon: document.querySelector('.header__search-pic'),
+    button: document.querySelector('.header__search-button'),
+    close: document.querySelector('.header__search-close'),
+});
 
-    input.classList.toggle("show");
-    lupe.classList.toggle("show");
-    search.classList.toggle("open");
-    pic.classList.toggle("close");
-    button.classList.toggle("show");
+const setSearchState = (isOpen) => {
+    const { input, mobileIcon, search, icon, button, close } = getSearchElements();
 
-    if (document.documentElement.clientWidth < 993) {
-        if (cross) {
-            cross.classList.toggle("show");
-            cross.addEventListener("click", reset);
-        }
+    if (!input || !mobileIcon || !search || !icon || !button) {
+        return;
+    }
+
+    input.classList.toggle('show', isOpen);
+    mobileIcon.classList.toggle('show', isOpen);
+    search.classList.toggle('open', isOpen);
+    icon.classList.toggle('close', isOpen);
+    button.classList.toggle('show', isOpen);
+
+    if (close && document.documentElement.clientWidth < 993) {
+        close.classList.toggle('show', isOpen);
     }
 };
 
+const resetSearch = () => {
+    const { input } = getSearchElements();
 
-const reset = () => {
-    const input = document.querySelector(".header__search-input");
-    input.value = "";
+    if (input) {
+        input.value = '';
+    }
 };
-
-document.querySelector(".header__search-pic").addEventListener("click", picClick);
-document.querySelector(".header__search-close").addEventListener("click", picClick);
-document.querySelector(".header__search-close").addEventListener("click", reset);
-
 
 const header2Menus = document.querySelectorAll('.header2__menu-container');
 const header2Heads = document.querySelectorAll('.header2__item-title');
 let openHeader2Menu = null;
+
+const closeHeader2Menus = () => {
+    header2Menus.forEach((menu) => menu.classList.remove('header2__menu-container--open'));
+    header2Heads.forEach((item) => item.classList.remove('header2__item-title--open'));
+    openHeader2Menu = null;
+};
 
 const handleHeader2MenuClick = (target) => {
     const headBtn = target.closest('.header2__item-title');
@@ -42,100 +50,88 @@ const handleHeader2MenuClick = (target) => {
         return;
     }
 
-    if (headBtn) {
-        const index = Array.from(header2Heads).indexOf(headBtn);
-
-        if (index === -1) {
-            return;
-        }
-
-        const menuToToggle = header2Menus[index];
-        const shouldOpen = menuToToggle && !menuToToggle.classList.contains('header2__menu-container--open');
-
-        header2Menus.forEach((menu) => menu.classList.remove('header2__menu-container--open'));
-        header2Heads.forEach((item) => item.classList.remove('header2__item-title--open'));
-
-        if (shouldOpen) {
-            menuToToggle.classList.add('header2__menu-container--open');
-            headBtn.classList.add('header2__item-title--open');
-            openHeader2Menu = menuToToggle;
-        } else {
-            openHeader2Menu = null;
-        }
-
+    if (!headBtn) {
+        closeHeader2Menus();
         return;
     }
 
-    header2Menus.forEach((menu) => menu.classList.remove('header2__menu-container--open'));
-    header2Heads.forEach((item) => item.classList.remove('header2__item-title--open'));
-    openHeader2Menu = null;
+    const index = Array.from(header2Heads).indexOf(headBtn);
+
+    if (index === -1) {
+        return;
+    }
+
+    const menuToToggle = header2Menus[index];
+    const shouldOpen = menuToToggle && !menuToToggle.classList.contains('header2__menu-container--open');
+
+    closeHeader2Menus();
+
+    if (shouldOpen) {
+        menuToToggle.classList.add('header2__menu-container--open');
+        headBtn.classList.add('header2__item-title--open');
+        openHeader2Menu = menuToToggle;
+    }
 };
 
 const changeHidden = () => {
-    let cards = document.querySelectorAll(".events__card-hidden");
-
-    cards.forEach(el => el.classList.toggle("hidden"));
+    document.querySelectorAll('.events__card-hidden').forEach((element) => element.classList.toggle('hidden'));
 };
 
 const changeText = () => {
-    let more = document.querySelector(".events__btn");
+    const more = document.querySelector('.events__btn');
+
+    if (!more) {
+        return;
+    }
 
     more.classList.toggle('turn');
-    if (more.classList.contains('turn')) {
-        more.textContent = 'Свернуть';
-    } else {
-        more.textContent = 'Все события';
-    }
+    more.textContent = more.classList.contains('turn') ? 'Свернуть' : 'Все события';
 };
 
 const toggleClass = (selector, className) => {
-    document.querySelector(selector).classList.toggle(className);
-}
+    const element = document.querySelector(selector);
+
+    if (element) {
+        element.classList.toggle(className);
+    }
+};
 
 const smoothScroll = (selector) => {
     const element = document.querySelector(selector);
-    window.scrollTo({
-        top: element.offsetTop,
-        behavior: 'smooth'
-    });
-}
+
+    if (element) {
+        window.scrollTo({
+            top: element.offsetTop,
+            behavior: 'smooth'
+        });
+    }
+};
 
 document.addEventListener('click', (event) => {
-    // Header2 dropdown and arrow state
     handleHeader2MenuClick(event.target);
 
-    // Search click handlers
-    if (event.target.matches('.header__search-pic')) {
-        picClick();
-    }
-    if (event.target.matches('.header__search-close')) {
-        reset();
-    }
-    if (!event.target.closest('.header__search') && !event.target.matches('.header__search')) {
-        const input = document.querySelector(".header__search-input");
-        const lupe = document.querySelector(".header__search-pic320");
-        const search = document.querySelector(".header__search");
-        const pic = document.querySelector(".header__search-pic");
-        const button = document.querySelector(".header__search-button");
-        const cross = document.querySelector(".header__search-close");
+    const searchToggle = event.target.closest('.header__search-pic');
+    const searchClose = event.target.closest('.header__search-close');
 
-        input.classList.remove("show");
-        lupe.classList.remove("show");
-        search.classList.remove("open");
-        pic.classList.remove("close");
-        button.classList.remove("show");
-
-        if (document.documentElement.clientWidth < 993) {
-            if (cross) {
-                cross.classList.remove("show");
-                cross.removeEventListener("click", reset);
-            }
-        }
+    if (searchToggle) {
+        const { search } = getSearchElements();
+        setSearchState(!search?.classList.contains('open'));
+        return;
     }
 
-    // Events button click handler
-    if (event.target.matches('.events__btn')) {
-        const wasExpanded = event.target.classList.contains('turn');
+    if (searchClose) {
+        setSearchState(false);
+        resetSearch();
+        return;
+    }
+
+    if (!event.target.closest('.header__search')) {
+        setSearchState(false);
+    }
+
+    const eventsButton = event.target.closest('.events__btn');
+    if (eventsButton) {
+        const wasExpanded = eventsButton.classList.contains('turn');
         changeHidden();
         changeText();
 
@@ -144,19 +140,21 @@ document.addEventListener('click', (event) => {
         }
     }
 
-    // Check heading click handler
-    if (event.target.matches('.js-check-heading')) {
+    if (event.target.closest('.js-check-heading')) {
         toggleClass('.js-check-heading', 'is-active');
     }
 
-    // Smooth scroll click handlers
-    if (event.target.matches('a[href^="#"]')) {
-        event.preventDefault();
-        const href = event.target.getAttribute('href');
-        smoothScroll(href);
+    const anchor = event.target.closest('a[href^="#"]');
+    if (anchor) {
+        const href = anchor.getAttribute('href');
+
+        if (href && href !== '#') {
+            event.preventDefault();
+            smoothScroll(href);
+        }
     }
-    if (event.target.matches('.hero__subscribe')) {
+
+    if (event.target.closest('.hero__subscribe')) {
         smoothScroll('.contacts');
     }
 });
-
